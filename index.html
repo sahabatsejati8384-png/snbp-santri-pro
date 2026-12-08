@@ -186,6 +186,11 @@
             <span class="hidden sm:inline">DB Santri</span>
             <span id="header-santri-count" class="bg-amber-400 text-emerald-950 font-bold text-[10px] px-1.5 py-0.2 rounded-full">0</span>
           </button>
+          <button data-admin-only onclick="openAdminUsers()" title="Buat Akun Siswa"
+            class="hidden px-2.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition text-xs font-medium flex items-center gap-1.5 border border-white/15">
+            <i class="fa-solid fa-user-plus text-emerald-200"></i>
+            <span class="hidden sm:inline">Akun Siswa</span>
+          </button>
           <button onclick="openModal('modal-akun')" title="Akun saya"
             class="px-2.5 py-2 rounded-xl bg-amber-400/90 text-emerald-950 active:scale-95 transition text-xs font-bold flex items-center gap-1.5">
             <i class="fa-solid fa-circle-user"></i><span id="user-chip-name" class="max-w-[70px] truncate">Akun</span>
@@ -983,12 +988,12 @@
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Peringkat Paralel</label>
-            <input type="number" id="new-santri-peringkat" value="5" min="1"
+            <input type="number" id="new-santri-peringkat" value="" min="1" placeholder="Peringkat"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none" />
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Total Siswa Paralel</label>
-            <input type="number" id="new-santri-total" value="100" min="1"
+            <input type="number" id="new-santri-total" value="" min="1" placeholder="Jumlah siswa"
               class="w-full px-3 py-2.5 rounded-xl border border-slate-300 outline-none" />
           </div>
         </div>
@@ -1222,9 +1227,18 @@
               <option value="admin">Admin</option>
             </select>
           </div>
+          <div id="acc-siswa-fields" class="space-y-2">
+            <p class="text-[10px] font-bold text-emerald-800">Data siswa (opsional, bisa diisi nanti oleh siswa)</p>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="acc-nisn" type="text" inputmode="numeric" placeholder="NISN" class="px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
+              <input id="acc-kelas" type="text" placeholder="Kelas / Jurusan" class="px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
+            </div>
+            <input id="acc-sekolah" type="text" placeholder="Asal sekolah / pesantren" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
+            <select id="acc-provinsi" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none"></select>
+          </div>
           <div id="acc-msg" class="hidden text-xs rounded-lg px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200"></div>
           <button id="acc-btn" onclick="adminCreateAccount()" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">Buat Akun</button>
-          <p class="text-[10px] text-slate-500">Admin cukup membuat akun. Siswa mengisi NISN, kelas, sekolah, nilai, dan data lainnya sendiri setelah masuk, lalu bisa mengganti sandi.</p>
+          <p class="text-[10px] text-slate-500">Data siswa boleh dikosongkan; siswa dapat melengkapi NISN, kelas, sekolah, nilai, dan data lainnya sendiri setelah masuk, lalu mengganti sandi.</p>
         </div>
         <div>
           <p class="text-xs font-bold text-slate-700 mb-2">Daftar Akun</p>
@@ -1457,11 +1471,12 @@
     // 6. PENGELOLAAN DATABASE SANTRI & POPULASI FORMULIR
     // =========================================================================
     function populateProvinceSelects() {
-      const selects = ['inp-provinsi', 'new-santri-provinsi'];
+      const selects = ['inp-provinsi', 'new-santri-provinsi', 'acc-provinsi'];
       selects.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.innerHTML = PROVINSI_INDONESIA.map(p => `<option value="${p}">${p}</option>`).join('');
+        if (id === 'acc-provinsi') el.value = 'Sumatera Barat';
       });
     }
 
@@ -1530,17 +1545,17 @@
       document.getElementById('inp-sekolah').value = found.sekolah;
       document.getElementById('inp-provinsi').value = found.provinsi;
       document.getElementById('inp-akreditasi').value = found.akreditasi;
-      document.getElementById('inp-peringkat').value = found.peringkatParalel;
-      document.getElementById('inp-total-siswa').value = found.totalSiswaParalel;
+      document.getElementById('inp-peringkat').value = found.peringkatParalel || '';
+      document.getElementById('inp-total-siswa').value = found.totalSiswaParalel || '';
       document.getElementById('inp-eligible').checked = found.statusEligible;
 
       for (let i = 0; i < 5; i++) {
-        document.getElementById(`sem-${i + 1}`).value = found.rapor[i] ?? 85;
+        document.getElementById(`sem-${i + 1}`).value = found.rapor[i] || '';
       }
 
       MATA_PELAJARAN_LIST.forEach(m => {
         const el = document.getElementById(`mapel-${m.key}`);
-        if (el) el.value = found.mapel[m.key] ?? 85;
+        if (el) el.value = found.mapel[m.key] || '';
       });
 
       recalcLiveGrades(true);
@@ -1549,7 +1564,7 @@
       renderPrestasiCards();
 
       // Isi Tab 3: Keuangan
-      document.getElementById('fin-penghasilan').value = found.keuangan.penghasilan;
+      document.getElementById('fin-penghasilan').value = found.keuangan.penghasilan || '';
       document.getElementById('fin-tanggungan').value = found.keuangan.tanggungan;
       document.getElementById('fin-spp').value = found.keuangan.spp;
       document.getElementById('bansos-kip').checked = !!found.keuangan.kip;
@@ -1978,7 +1993,7 @@
       // 2. Komponen Tren Rapor & Peringkat Paralel (20%)
       const trendDiff = santri.rapor[4] - santri.rapor[0];
       const trendBonus = Math.max(-3, Math.min(4, trendDiff * 0.8));
-      const rankRatio = santri.peringkatParalel / Math.max(1, santri.totalSiswaParalel);
+      const rankRatio = (santri.peringkatParalel > 0 && santri.totalSiswaParalel > 0) ? santri.peringkatParalel / santri.totalSiswaParalel : 1;
       const rankScore = rankRatio <= 0.05 ? 95 : rankRatio <= 0.15 ? 90 : rankRatio <= 0.30 ? 84 : 78;
       const compRankTrend = Math.min(100, rankScore + trendBonus);
 
@@ -2980,8 +2995,8 @@
       const sekolah = document.getElementById('new-santri-sekolah').value.trim();
       const provinsi = document.getElementById('new-santri-provinsi').value;
       const akreditasi = document.getElementById('new-santri-akreditasi').value;
-      const peringkatParalel = Math.max(1, Number(document.getElementById('new-santri-peringkat').value) || 1);
-      const totalSiswaParalel = Math.max(1, Number(document.getElementById('new-santri-total').value) || 100);
+      const peringkatParalel = Math.max(0, Number(document.getElementById('new-santri-peringkat').value) || 0);
+      const totalSiswaParalel = Math.max(0, Number(document.getElementById('new-santri-total').value) || 0);
 
       if (!nama || !nisn || !kelas || !sekolah) {
         showToast('Mohon lengkapi Nama, NISN, Kelas, dan Asal Sekolah.', 'error');
@@ -3000,14 +3015,14 @@
         peringkatParalel,
         totalSiswaParalel,
         statusEligible: true,
-        rapor: [86.0, 86.5, 87.2, 88.0, 88.8],
-        mapel: { matematika: 88, fisika: 86, kimia: 87, biologi: 88, ekonomi: 87, sosiologi: 87, inggris: 88, arab: 89, agama: 91 },
+        rapor: [0, 0, 0, 0, 0],
+        mapel: { matematika: 0, fisika: 0, kimia: 0, biologi: 0, ekonomi: 0, sosiologi: 0, inggris: 0, arab: 0, agama: 0 },
         prestasi: [
           { aktif: false, nama: '', kategori: 'Olimpiade Sains (OSN/KSM)', tingkat: 'Kabupaten/Kota', peringkat: 'Juara 1' },
           { aktif: false, nama: '', kategori: 'Tahfidz Al-Qur\'an', tingkat: 'Kabupaten/Kota', peringkat: 'Juara 1' },
           { aktif: false, nama: '', kategori: 'Organisasi / OSIS / Pramuka', tingkat: 'Kabupaten/Kota', peringkat: 'Finalis' }
         ],
-        keuangan: { penghasilan: 3000000, tanggungan: 4, spp: 'Lancar Mandiri', kip: false, pkh: false, kks: false, dtks: false },
+        keuangan: { penghasilan: 0, tanggungan: 1, spp: 'Lancar Mandiri', kip: false, pkh: false, kks: false, dtks: false },
         keluarga: { statusOrtu: 'Lengkap', pekerjaan: 'Guru / Ustadz / Swasta', rumah: 'Milik Sendiri (Layak)', listrik: '900 VA', merantau: 'Siap Pertimbangan Biaya' },
         pilihan1: PTN_DATABASE.find(p => p.provinsi === provinsi)?.id || 'ugm-psikologi',
         pilihan2: null
@@ -3024,8 +3039,7 @@
     function downloadCsvTemplate() {
       const template = [
         'Nama,NISN,Kelas,Sekolah,Provinsi,Akreditasi,PeringkatParalel,TotalSiswa,Sem1,Sem2,Sem3,Sem4,Sem5',
-        'Abdul Malik Ibrahim,0071122334,XII IPA 1,MAS Darul Ulum Jombang,Jawa Timur,A,3,140,88.5,89.0,89.8,90.4,91.2',
-        'Zahra Humaira,0074455667,XII IPS 1,MAN 2 Pekanbaru,Riau,A,4,125,87.0,87.8,88.4,89.1,90.0'
+        ''
       ].join('\n');
 
       triggerFileDownload('\uFEFF' + template, 'Template_Data_Santri_SNBP.csv', 'text/csv;charset=utf-8;');
@@ -3060,28 +3074,28 @@
             santriDatabase.unshift({
               id: newId,
               nama: cols[0],
-              nisn: cols[1] || `00700000${i}`,
-              kelas: cols[2] || 'XII IPA 1',
-              sekolah: cols[3] || 'Madrasah Aliyah',
+              nisn: cols[1] || '',
+              kelas: cols[2] || '',
+              sekolah: cols[3] || '',
               provinsi: prov,
               akreditasi: ['A', 'B', 'C'].includes((cols[5] || '').toUpperCase()) ? cols[5].toUpperCase() : 'A',
-              peringkatParalel: Number(cols[6]) || 5,
-              totalSiswaParalel: Number(cols[7]) || 100,
+              peringkatParalel: Number(cols[6]) || 0,
+              totalSiswaParalel: Number(cols[7]) || 0,
               statusEligible: true,
               rapor: [
-                parseFloat(cols[8]) || 86,
-                parseFloat(cols[9]) || 87,
-                parseFloat(cols[10]) || 88,
-                parseFloat(cols[11]) || 88.5,
-                parseFloat(cols[12]) || 89
+                parseFloat(cols[8]) || 0,
+                parseFloat(cols[9]) || 0,
+                parseFloat(cols[10]) || 0,
+                parseFloat(cols[11]) || 0,
+                parseFloat(cols[12]) || 0
               ],
-              mapel: { matematika: 88, fisika: 86, kimia: 87, biologi: 88, ekonomi: 87, sosiologi: 87, inggris: 88, arab: 89, agama: 90 },
+              mapel: { matematika: 0, fisika: 0, kimia: 0, biologi: 0, ekonomi: 0, sosiologi: 0, inggris: 0, arab: 0, agama: 0 },
               prestasi: [
                 { aktif: false, nama: '', kategori: 'Olimpiade Sains (OSN/KSM)', tingkat: 'Kabupaten/Kota', peringkat: 'Juara 1' },
                 { aktif: false, nama: '', kategori: 'Tahfidz Al-Qur\'an', tingkat: 'Kabupaten/Kota', peringkat: 'Juara 1' },
                 { aktif: false, nama: '', kategori: 'Organisasi / OSIS / Pramuka', tingkat: 'Kabupaten/Kota', peringkat: 'Finalis' }
               ],
-              keuangan: { penghasilan: 3000000, tanggungan: 4, spp: 'Lancar Mandiri', kip: false, pkh: false, kks: false, dtks: false },
+              keuangan: { penghasilan: 0, tanggungan: 1, spp: 'Lancar Mandiri', kip: false, pkh: false, kks: false, dtks: false },
               keluarga: { statusOrtu: 'Lengkap', pekerjaan: 'Guru / Ustadz / Swasta', rumah: 'Milik Sendiri (Layak)', listrik: '900 VA', merantau: 'Siap Pertimbangan Biaya' },
               pilihan1: PTN_DATABASE.find(p => p.provinsi === prov)?.id || 'ugm-psikologi',
               pilihan2: null
@@ -3597,6 +3611,13 @@
       } catch (e) { showToast(authErrorText(e), 'error'); }
     }
 
+    document.addEventListener('change', e => {
+      if (e.target && e.target.id === 'acc-role') {
+        const f = document.getElementById('acc-siswa-fields');
+        if (f) f.classList.toggle('hidden', e.target.value !== 'siswa');
+      }
+    });
+
     async function adminCreateAccount() {
       const u = normUser(document.getElementById('acc-username').value);
       const p = document.getElementById('acc-sandi').value;
@@ -3622,7 +3643,14 @@
         const userDoc = { username: u, nama, role, aktif: true, dibuat: firebase.firestore.FieldValue.serverTimestamp() };
         let newSantri = null;
         if (role === 'siswa') {
-          newSantri = buildBlankSantri({ id: 'snt-' + Date.now(), nama, nisn: '', kelas: '', sekolah: '', provinsi: 'Sumatera Barat', ownerUid: uid });
+          newSantri = buildBlankSantri({
+            id: 'snt-' + Date.now(), nama,
+            nisn: document.getElementById('acc-nisn').value.trim(),
+            kelas: document.getElementById('acc-kelas').value.trim(),
+            sekolah: document.getElementById('acc-sekolah').value.trim(),
+            provinsi: document.getElementById('acc-provinsi').value || 'Sumatera Barat',
+            ownerUid: uid
+          });
           userDoc.santriId = newSantri.id;
           batch.set(fbDb.collection('santri').doc(newSantri.id), newSantri);
         }
@@ -3636,7 +3664,7 @@
           renderSantriDropdown();
           if (santriDatabase.length === 1) { selectSantriById(newSantri.id, true); switchMainView('input'); }
         }
-        ['acc-username', 'acc-sandi', 'acc-nama'].forEach(id => document.getElementById(id).value = '');
+        ['acc-username', 'acc-sandi', 'acc-nama', 'acc-nisn', 'acc-kelas', 'acc-sekolah'].forEach(id => document.getElementById(id).value = '');
         showToast(`Akun @${u} dibuat. Berikan username dan sandi ke ${nama}.`, 'success');
         renderAccountList();
       } catch (e) {
@@ -3675,15 +3703,15 @@
     function buildBlankSantri(b) {
       return {
         id: b.id, nama: b.nama, nisn: b.nisn, kelas: b.kelas, sekolah: b.sekolah, provinsi: b.provinsi,
-        akreditasi: 'A', peringkatParalel: 1, totalSiswaParalel: 100, statusEligible: true,
-        rapor: [85, 85, 85, 85, 85],
-        mapel: { matematika: 85, fisika: 85, kimia: 85, biologi: 85, ekonomi: 85, sosiologi: 85, inggris: 85, arab: 85, agama: 85 },
+        akreditasi: 'A', peringkatParalel: 0, totalSiswaParalel: 0, statusEligible: true,
+        rapor: [0, 0, 0, 0, 0],
+        mapel: { matematika: 0, fisika: 0, kimia: 0, biologi: 0, ekonomi: 0, sosiologi: 0, inggris: 0, arab: 0, agama: 0 },
         prestasi: [
           { aktif: false, nama: '', kategori: 'Olimpiade Sains (OSN/KSM)', tingkat: 'Kabupaten/Kota', peringkat: 'Juara 1' },
           { aktif: false, nama: '', kategori: 'Tahfidz Al-Qur\'an', tingkat: 'Kabupaten/Kota', peringkat: 'Juara 1' },
           { aktif: false, nama: '', kategori: 'Organisasi / OSIS / Pramuka', tingkat: 'Kabupaten/Kota', peringkat: 'Finalis' }
         ],
-        keuangan: { penghasilan: 3000000, tanggungan: 4, spp: 'Lancar Mandiri', kip: false, pkh: false, kks: false, dtks: false },
+        keuangan: { penghasilan: 0, tanggungan: 1, spp: 'Lancar Mandiri', kip: false, pkh: false, kks: false, dtks: false },
         keluarga: { statusOrtu: 'Lengkap', pekerjaan: 'Guru / Ustadz / Swasta', rumah: 'Milik Sendiri (Layak)', listrik: '900 VA', merantau: 'Siap Pertimbangan Biaya' },
         pilihan1: (PTN_DATABASE.find(p => p.provinsi === b.provinsi) || PTN_DATABASE[0]).id,
         pilihan2: null,

@@ -307,6 +307,10 @@
                   class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200 transition flex items-center gap-1.5">
                   <i class="fa-solid fa-file-csv"></i> Import CSV
                 </button>
+                <button onclick="deleteCurrentSantri()"
+                  class="text-xs font-semibold px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-trash"></i> Hapus
+                </button>
               </div>
             </div>
 
@@ -3621,6 +3625,32 @@
         setMsg('acc-msg', authErrorText(e));
       } finally {
         btn.disabled = false; btn.textContent = 'Buat Akun';
+      }
+    }
+
+    async function deleteCurrentSantri() {
+      if (!isAdmin()) return;
+      const s = getCurrentSantri();
+      if (!s) { showToast('Belum ada santri yang dipilih.', 'error'); return; }
+      if (!confirm(`Hapus santri "${s.nama}"?\n\nData profil, hasil analisa, dan akses login akun siswa ini ikut dihapus. Tindakan ini tidak bisa dibatalkan.`)) return;
+      try {
+        await flushCloudSave();
+        const batch = fbDb.batch();
+        batch.delete(fbDb.collection('santri').doc(s.id));
+        batch.delete(fbDb.collection('riwayat').doc(s.id));
+        const us = await fbDb.collection('users').where('santriId', '==', s.id).get();
+        us.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+        santriDatabase = santriDatabase.filter(x => x.id !== s.id);
+        savedHistory = savedHistory.filter(x => x.santriId !== s.id);
+        delete lastSaved.santri[s.id];
+        delete lastSaved.riwayat[s.id];
+        currentSantriId = '';
+        initAfterLoad();
+        showToast(`Santri "${s.nama}" dihapus.`, 'success');
+      } catch (e) {
+        console.error(e);
+        showToast('Gagal menghapus: ' + authErrorText(e), 'error');
       }
     }
 

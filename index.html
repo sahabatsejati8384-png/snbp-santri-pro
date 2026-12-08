@@ -1217,20 +1217,14 @@
           </div>
           <div class="grid grid-cols-2 gap-2">
             <input id="acc-nama" type="text" placeholder="Nama lengkap" class="px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
-            <select id="acc-role" onchange="document.getElementById('acc-santri-fields').classList.toggle('hidden', this.value!=='siswa')" class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
+            <select id="acc-role" class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none">
               <option value="siswa">Siswa</option>
               <option value="admin">Admin</option>
             </select>
           </div>
-          <div id="acc-santri-fields" class="grid grid-cols-2 gap-2">
-            <input id="acc-nisn" type="text" placeholder="NISN" class="px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
-            <input id="acc-kelas" type="text" placeholder="Kelas (XII IPA 1)" class="px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
-            <input id="acc-sekolah" type="text" placeholder="Asal sekolah" class="px-3 py-2 text-sm rounded-lg border border-slate-300 outline-none" />
-            <select id="acc-provinsi" class="px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white outline-none"></select>
-          </div>
           <div id="acc-msg" class="hidden text-xs rounded-lg px-3 py-2 bg-rose-50 text-rose-700 border border-rose-200"></div>
           <button id="acc-btn" onclick="adminCreateAccount()" class="w-full py-2.5 rounded-xl bg-emerald-700 text-white text-xs font-bold">Buat Akun</button>
-          <p class="text-[10px] text-slate-500">Catat username dan sandi, lalu berikan ke yang bersangkutan. Siswa bisa menggantinya sendiri setelah masuk.</p>
+          <p class="text-[10px] text-slate-500">Admin cukup membuat akun. Siswa mengisi NISN, kelas, sekolah, nilai, dan data lainnya sendiri setelah masuk, lalu bisa mengganti sandi.</p>
         </div>
         <div>
           <p class="text-xs font-bold text-slate-700 mb-2">Daftar Akun</p>
@@ -1383,6 +1377,15 @@
       }
     }
 
+    function santriMeta(s) {
+      const a = [s.kelas, s.sekolah].filter(Boolean).join(' • ');
+      return (a ? a + ' ' : '') + (s.provinsi ? '(' + s.provinsi + ')' : '');
+    }
+    function santriOptionLabel(s) {
+      const a = [s.kelas, s.sekolah].filter(Boolean).join(' - ');
+      return s.nama + (a ? ' (' + a + ')' : '');
+    }
+
     function getCurrentSantri() {
       return santriDatabase.find(s => s.id === currentSantriId) || santriDatabase[0];
     }
@@ -1492,7 +1495,7 @@
 
       select.innerHTML = filtered.map(s => `
         <option value="${s.id}" ${s.id === currentSantriId ? 'selected' : ''}>
-          ${s.nama} (${s.kelas} - ${s.sekolah})
+          ${santriOptionLabel(s)}
         </option>
       `).join('');
     }
@@ -1515,7 +1518,7 @@
       const initials = found.nama.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
       document.getElementById('active-santri-avatar').textContent = initials || 'SN';
       document.getElementById('active-santri-name').textContent = found.nama;
-      document.getElementById('active-santri-meta').textContent = `${found.kelas} • ${found.sekolah} (${found.provinsi})`;
+      document.getElementById('active-santri-meta').textContent = santriMeta(found);
 
       // Sync dropdown value
       const dropdown = document.getElementById('santri-select-dropdown');
@@ -1577,7 +1580,7 @@
       s[field] = value;
 
       // Update header banner jika sekolah/kelas/provinsi berubah
-      document.getElementById('active-santri-meta').textContent = `${s.kelas} • ${s.sekolah} (${s.provinsi})`;
+      document.getElementById('active-santri-meta').textContent = santriMeta(s);
       renderSelectedPilihanCards();
       persistSantriDatabase();
     }
@@ -2843,7 +2846,7 @@
 
         ctx.fillStyle = '#d1fae5';
         ctx.font = '26px Inter, sans-serif';
-        ctx.fillText(`${s.kelas} • ${s.sekolah} (${s.provinsi})`, 60, 195);
+        ctx.fillText(santriMeta(s), 60, 195);
 
         // Badge Skor Indeks Utama
         ctx.fillStyle = 'rgba(255,255,255,0.16)';
@@ -3258,8 +3261,6 @@
     window.onload = function () {
       populateProvinceSelects();
       renderMapelInputs();
-      const accProv = document.getElementById('acc-provinsi');
-      if (accProv) accProv.innerHTML = PROVINSI_INDONESIA.map(p => `<option value="${p}">${p}</option>`).join('');
       if (!isFirebaseReady()) {
         setMsg('login-msg', 'Firebase belum dikonfigurasi. Isi FIREBASE_CONFIG di bagian atas script (lihat README).');
         document.getElementById('login-btn').disabled = true;
@@ -3403,6 +3404,10 @@
         document.getElementById('active-santri-meta').textContent = isAdmin() ? 'Tambah santri atau buat akun siswa' : 'Hubungi admin';
       }
       switchMainView('input');
+      if (!isAdmin() && santriDatabase.length > 0) {
+        const me = santriDatabase[0];
+        if (!me.nisn || !me.kelas || !me.sekolah) showToast('Lengkapi NISN, kelas, dan asal sekolah Anda di Langkah 1.', 'info');
+      }
     }
 
     async function reloadCloudData() {
@@ -3566,11 +3571,29 @@
     }
 
     async function removeAccountAccess(uid) {
-      if (!confirm('Hapus akses akun ini? Akun tidak bisa masuk lagi dan username-nya tidak bisa dipakai ulang. Data santri tetap tersimpan.')) return;
+      if (!confirm('Hapus akun ini?\n\nAkun tidak bisa masuk lagi, dan data santri serta hasil analisanya ikut dihapus. Tindakan ini tidak bisa dibatalkan.')) return;
       try {
-        await fbDb.collection('users').doc(uid).delete();
+        await flushCloudSave();
+        const uref = fbDb.collection('users').doc(uid);
+        const usnap = await uref.get();
+        const sid = usnap.exists ? usnap.data().santriId : null;
+        const batch = fbDb.batch();
+        if (sid) {
+          batch.delete(fbDb.collection('santri').doc(sid));
+          batch.delete(fbDb.collection('riwayat').doc(sid));
+        }
+        batch.delete(uref);
+        await batch.commit();
+        if (sid) {
+          santriDatabase = santriDatabase.filter(x => x.id !== sid);
+          savedHistory = savedHistory.filter(x => x.santriId !== sid);
+          delete lastSaved.santri[sid];
+          delete lastSaved.riwayat[sid];
+          if (currentSantriId === sid) { currentSantriId = ''; initAfterLoad(); }
+          else { updateCountsUI(); renderSantriDropdown(); renderRekapHistory(); }
+        }
         renderAccountList();
-        showToast('Akses akun dihapus.', 'info');
+        showToast('Akun dan datanya dihapus.', 'success');
       } catch (e) { showToast(authErrorText(e), 'error'); }
     }
 
@@ -3583,11 +3606,6 @@
       if (!validUsername(u)) { setMsg('acc-msg', 'Username 3-20 karakter: huruf kecil, angka, titik, garis bawah.'); return; }
       if (p.length < 6) { setMsg('acc-msg', 'Sandi minimal 6 karakter.'); return; }
       if (!nama) { setMsg('acc-msg', 'Nama lengkap wajib diisi.'); return; }
-      const nisn = document.getElementById('acc-nisn').value.trim();
-      const kelas = document.getElementById('acc-kelas').value.trim();
-      const sekolah = document.getElementById('acc-sekolah').value.trim();
-      const provinsi = document.getElementById('acc-provinsi').value;
-      if (role === 'siswa' && (!nisn || !kelas || !sekolah)) { setMsg('acc-msg', 'Untuk siswa, isi NISN, kelas, dan asal sekolah.'); return; }
 
       const btn = document.getElementById('acc-btn');
       btn.disabled = true; btn.textContent = 'Membuat...';
@@ -3604,7 +3622,7 @@
         const userDoc = { username: u, nama, role, aktif: true, dibuat: firebase.firestore.FieldValue.serverTimestamp() };
         let newSantri = null;
         if (role === 'siswa') {
-          newSantri = buildBlankSantri({ id: 'snt-' + Date.now(), nama, nisn, kelas, sekolah, provinsi, ownerUid: uid });
+          newSantri = buildBlankSantri({ id: 'snt-' + Date.now(), nama, nisn: '', kelas: '', sekolah: '', provinsi: 'Sumatera Barat', ownerUid: uid });
           userDoc.santriId = newSantri.id;
           batch.set(fbDb.collection('santri').doc(newSantri.id), newSantri);
         }
@@ -3618,7 +3636,7 @@
           renderSantriDropdown();
           if (santriDatabase.length === 1) { selectSantriById(newSantri.id, true); switchMainView('input'); }
         }
-        ['acc-username', 'acc-sandi', 'acc-nama', 'acc-nisn', 'acc-kelas', 'acc-sekolah'].forEach(id => document.getElementById(id).value = '');
+        ['acc-username', 'acc-sandi', 'acc-nama'].forEach(id => document.getElementById(id).value = '');
         showToast(`Akun @${u} dibuat. Berikan username dan sandi ke ${nama}.`, 'success');
         renderAccountList();
       } catch (e) {
